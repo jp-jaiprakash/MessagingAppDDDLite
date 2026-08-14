@@ -47,4 +47,12 @@ public class JdbcConversationRepository implements ConversationRepository {
                 message.getClientMessageUUID());
         return message;
     }
+
+    // single statement, no @Transactional needed -- nothing else has to commit
+    // alongside this one, same reasoning as findById staying untransactional
+    @Override
+    public void markDelivered(Long conversationId, UUID clientMessageUuid) {
+        String sql = "UPDATE messages SET status = 'DELIVERED' WHERE conversation_id = ? AND client_message_uuid = ?";
+        jdbcTemplate.update(sql, conversationId, clientMessageUuid);
+    }
 }

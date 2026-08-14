@@ -5,8 +5,7 @@ import lombok.Getter;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-// senderId/conversationId are plain IDs, not User/Conversation references -- keeps Messaging
-// decoupled from the User/Auth bounded context and out of JPA transitively
+// plain IDs, not object references -- keeps Messaging decoupled from User/Auth and out of JPA
 @Getter
 public class Message {
 
