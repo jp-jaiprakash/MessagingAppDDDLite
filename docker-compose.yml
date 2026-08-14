@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: messaging
+      POSTGRES_PASSWORD: messaging
+      POSTGRES_DB: messaging
+    ports:
+      # host 5433, not 5432 -- 5432 is already taken by another local project's Postgres container
+      - "5433:5432"
+    volumes:
+      - messaging_db_data:/var/lib/postgresql/data
+
+volumes:
+  messaging_db_data:
