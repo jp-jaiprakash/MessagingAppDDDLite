@@ -3,7 +3,7 @@ import './App.css'
 import Login from './components/Login'
 import ConversationList from './components/ConversationList'
 import ChatWindow from './components/ChatWindow'
-import { getMessages, listUsers, login, startConversation } from './api'
+import { getMessages, listUsers, login, startConversation, UnauthorizedError } from './api'
 import { useWebSocket } from './useWebSocket'
 import type { Conversation } from './types'
 
@@ -22,16 +22,34 @@ function App() {
     setToken(result.token)
   }
 
+  // stateless JWT, no server-side session -- logging out is purely a client-side
+  // reset. Setting token to null also triggers useWebSocket's effect cleanup, closing
+  // the socket, since the effect depends on [token, currentUserId].
+  function handleLogout() {
+    setToken(null)
+    setCurrentUserId(null)
+    setSelectedConversation(null)
+    setSelectedUsername('')
+  }
+
   async function handleSelectUser(otherUserId: number) {
     if (!token) return
-    const [conversation, users] = await Promise.all([
-      startConversation(token, otherUserId),
-      listUsers(token),
-    ])
-    setSelectedConversation(conversation)
-    setSelectedUsername(users.find((u) => u.id === otherUserId)?.username ?? '')
-    const history = await getMessages(token, conversation.id)
-    loadHistory(history)
+    try {
+      const [conversation, users] = await Promise.all([
+        startConversation(token, otherUserId),
+        listUsers(token),
+      ])
+      setSelectedConversation(conversation)
+      setSelectedUsername(users.find((u) => u.id === otherUserId)?.username ?? '')
+      const history = await getMessages(token, conversation.id)
+      loadHistory(history)
+    } catch (e) {
+      // expired/invalid token surfaces as a clean 401 now (see backend
+      // JwtExceptionHandler) -- treat it the same as logging out rather than
+      // showing a broken screen
+      if (e instanceof UnauthorizedError) handleLogout()
+      else throw e
+    }
   }
 
   if (!token || currentUserId === null) {
@@ -44,6 +62,7 @@ function App() {
         token={token}
         selectedUserId={selectedConversation ? (selectedConversation.userAId === currentUserId ? selectedConversation.userBId : selectedConversation.userAId) : null}
         onSelectUser={handleSelectUser}
+        onLogout={handleLogout}
       />
       {selectedConversation ? (
         <ChatWindow

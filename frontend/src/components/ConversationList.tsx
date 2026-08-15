@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { listUsers } from '../api'
+import { listUsers, UnauthorizedError } from '../api'
 import type { User } from '../types'
 
 interface Props {
   token: string
   selectedUserId: number | null
   onSelectUser: (userId: number) => void
+  onLogout: () => void
 }
 
-function ConversationList({ token, selectedUserId, onSelectUser }: Props) {
+function ConversationList({ token, selectedUserId, onSelectUser, onLogout }: Props) {
   const [search, setSearch] = useState('')
   const [users, setUsers] = useState<User[]>([])
 
@@ -16,8 +17,14 @@ function ConversationList({ token, selectedUserId, onSelectUser }: Props) {
     let cancelled = false
 
     async function refresh() {
-      const result = await listUsers(token, search)
-      if (!cancelled) setUsers(result)
+      try {
+        const result = await listUsers(token, search)
+        if (!cancelled) setUsers(result)
+      } catch (e) {
+        // token expired between polls -- same handling as any other 401
+        if (e instanceof UnauthorizedError) onLogout()
+        else throw e
+      }
     }
 
     refresh()
@@ -27,16 +34,21 @@ function ConversationList({ token, selectedUserId, onSelectUser }: Props) {
       cancelled = true
       clearInterval(interval)
     }
-  }, [token, search])
+  }, [token, search, onLogout])
 
   return (
     <aside className="contacts">
-      <input
-        className="contacts__search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search people..."
-      />
+      <div className="contacts__header">
+        <input
+          className="contacts__search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search people..."
+        />
+        <button className="contacts__logout" onClick={onLogout}>
+          Log out
+        </button>
+      </div>
       <ul className="contacts__list">
         {users.map((user) => (
           <li key={user.id}>

@@ -72,11 +72,30 @@
   flex-direction: column;
 }
 
-.contacts__search {
+.contacts__header {
+  display: flex;
+  gap: 8px;
   margin: 12px;
+}
+
+.contacts__search {
+  flex: 1;
   padding: 8px 10px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
+}
+
+.contacts__logout {
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #f3f4f6;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.contacts__logout:hover {
+  background: #e5e7eb;
 }
 
 .contacts__list {
