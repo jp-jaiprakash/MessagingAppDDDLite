@@ -57,6 +57,37 @@ sequenceDiagram
 
 **The one invariant this whole design protects:** two messages in the same conversation can never claim the same position. The atomic `UPDATE ... RETURNING` above is why — the database, not application code, serializes concurrent senders.
 
+## What's ours vs. what's the framework's
+
+The brief's core requirement: the actual messaging mechanism has to be self-built, not a framework doing the whole thing with a UI wrapped around it. Here's exactly where that line sits — Spring's contribution stops at "you now have an open socket," everything about who's connected, where a message goes, and whether it arrived is hand-built on top of it.
+
+```mermaid
+flowchart TB
+    subgraph Framework["Spring WebSocketHandler provides -- thin transport only"]
+        A["HTTP to WebSocket handshake<br/>RFC 6455 upgrade, frame masking/parsing, fragmentation"]
+    end
+
+    subgraph Ours["Hand-built -- this is the 'core feature' being evaluated"]
+        B["Connection registry<br/>ConcurrentHashMap&lt;userId, session&gt;"]
+        C["Routing: find the recipient's live session"]
+        G["Custom wire protocol<br/>MESSAGE / ACK / DELIVERED frames"]
+        D["Ordering invariant<br/>atomic UPDATE ... RETURNING, not read-then-write"]
+        E["Dedup<br/>unique constraint + insert-and-catch-conflict"]
+        F["Delivery tracking<br/>SENT to DELIVERED only on client ACK, not server push"]
+    end
+
+    A -->|"raw open socket -- nothing more"| B
+    B --> C --> G
+    G --> D
+    G --> E
+    G --> F
+
+    style Framework fill:#f3f4f6,stroke:#9ca3af,color:#374151
+    style Ours fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+```
+
+Everything in the grey box is generic RFC 6455 plumbing — the same handshake and frame format any WebSocket library implements, with zero messaging-specific logic in it. Everything in the blue box is specific to *this* app and didn't come from any library: knowing who's online, deciding where a message goes, guaranteeing it's ordered and not duplicated, and knowing the difference between "the server pushed it" and "the other person actually got it."
+
 ## What's deliberately not built (named, not missed)
 
 - Heartbeat/timeout on WebSocket sessions — an abruptly-dead connection (crash, sleep, network drop) isn't detected.
