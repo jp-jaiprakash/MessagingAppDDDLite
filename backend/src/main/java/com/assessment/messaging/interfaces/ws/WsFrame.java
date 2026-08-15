@@ -2,8 +2,6 @@ package com.assessment.messaging.interfaces.ws;
 
 import java.util.UUID;
 
-// unified incoming frame shape -- covers both MESSAGE and ACK types with one record,
-// avoiding any dependency on unknown-property strictness config (content is unused/null
-// for ACK frames)
+// unified shape for MESSAGE and ACK frames -- content is unused for ACK
 public record WsFrame(String type, Long conversationId, String content, UUID clientMessageUuid) {
 }

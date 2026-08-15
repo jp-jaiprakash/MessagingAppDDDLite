@@ -8,8 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// GET /messages -- also doubles as initial history load, not just reconnect
-// catch-up (DESIGN.md 1) -- same query serves both, sinceSequenceNo just defaults to 0
+// also doubles as initial history load, not just reconnect catch-up
 @RestController
 public class MessageHistoryController {
 

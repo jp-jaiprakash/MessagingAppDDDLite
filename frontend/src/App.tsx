@@ -13,8 +13,7 @@ function App() {
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null)
   const [selectedUsername, setSelectedUsername] = useState<string>('')
 
-  // one connection per logged-in session -- NOT created per conversation, switching
-  // conversations just changes which messages are shown, the socket stays open
+  // one connection per session, not per conversation -- switching conversations just filters messages
   const { messages, connected, sendMessage, loadHistory } = useWebSocket(token, currentUserId)
 
   async function handleLogin(username: string) {

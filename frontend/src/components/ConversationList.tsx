@@ -21,8 +21,7 @@ function ConversationList({ token, selectedUserId, onSelectUser }: Props) {
     }
 
     refresh()
-    // online status isn't pushed anywhere -- poll for it instead, cheap enough at
-    // this scale, a known simplification rather than building a presence-push feature
+    // online status is polled, not pushed -- known simplification
     const interval = setInterval(refresh, 4000)
     return () => {
       cancelled = true

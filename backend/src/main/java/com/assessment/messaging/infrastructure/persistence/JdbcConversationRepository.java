@@ -29,10 +29,7 @@ public class JdbcConversationRepository implements ConversationRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    // the Postgres driver refuses getObject(..., LocalDateTime.class) on a TIMESTAMPTZ
-    // column -- LocalDateTime carries no offset, and the driver won't silently drop
-    // one. OffsetDateTime is what it actually wants; converted here to LocalDateTime
-    // since that's what Conversation/Message already store.
+    // Postgres driver refuses LocalDateTime for TIMESTAMPTZ -- requests OffsetDateTime, converts after
     private static LocalDateTime readCreatedAt(ResultSet rs) throws SQLException {
         return rs.getObject("created_at", OffsetDateTime.class).toLocalDateTime();
     }
@@ -49,17 +46,12 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public Conversation findOrCreateConversation(Long userAId, Long userBId) {
-        // callers (e.g. ConversationController) pass (callerId, otherUserId) in
-        // whatever order those happen to be -- sort here so this method is safe
-        // regardless of which one is numerically larger. Real bug caught during
-        // testing: without this, "userAId >= userBId" in the constructor below would
-        // reject a perfectly legitimate pair just because the caller's own id was
-        // the larger of the two, misfiring as if it were the self-chat rejection.
+        // sorts the pair -- callers may pass ids in either order; without this, a
+        // legitimate pair could misfire the constructor's self-chat rejection below
         Long a = Math.min(userAId, userBId);
         Long b = Math.max(userAId, userBId);
 
-        // runs the public, validating constructor FIRST -- canonical ordering and
-        // self-chat rejection happen here, before anything touches the DB
+        // validating constructor runs first -- canonical ordering + self-chat rejected before touching the DB
         Conversation candidate = new Conversation(a, b);
 
         try {
@@ -69,9 +61,7 @@ public class JdbcConversationRepository implements ConversationRepository {
                     0L, readCreatedAt(rs));
             return jdbcTemplate.queryForObject(insertSql, insertMapper, candidate.getUserAId(), candidate.getUserBId());
         } catch (DataIntegrityViolationException conflict) {
-            // the other side of this pair started the conversation microseconds earlier --
-            // same race class as message dedup, same fix: catch the unique-constraint
-            // conflict and re-read instead of erroring
+            // same race class as message dedup -- catch the conflict and re-read instead of erroring
             String selectSql = "SELECT id, user_a_id, user_b_id, last_seq, created_at FROM conversations WHERE user_a_id = ? AND user_b_id = ?";
             return jdbcTemplate.queryForObject(selectSql, CONVERSATION_ROW_MAPPER, candidate.getUserAId(), candidate.getUserBId());
         }
@@ -96,8 +86,7 @@ public class JdbcConversationRepository implements ConversationRepository {
         return message;
     }
 
-    // single statement, no @Transactional needed -- nothing else has to commit
-    // alongside this one, same reasoning as findById staying untransactional
+    // single statement, no @Transactional needed -- nothing else must commit alongside it
     @Override
     public void markDelivered(Long conversationId, UUID clientMessageUuid) {
         String sql = "UPDATE messages SET status = 'DELIVERED' WHERE conversation_id = ? AND client_message_uuid = ?";

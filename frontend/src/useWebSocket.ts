@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Message, WsFrame } from './types'
 
-// The socket instance goes in a ref, not state -- putting it in state would trigger a
-// re-render on every reconnect and risks stale-closure bugs where an old render's
-// version of the socket gets captured. Only messages (data the UI needs to react to)
-// live in state.
+// socket lives in a ref, not state -- avoids a re-render on every reconnect
 export function useWebSocket(token: string | null, currentUserId: number | null) {
   const socketRef = useRef<WebSocket | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -22,9 +19,7 @@ export function useWebSocket(token: string | null, currentUserId: number | null)
     socket.onmessage = (event) => {
       const payload = JSON.parse(event.data)
 
-      // a real Message has no "type" field -- this is how a DELIVERED status push
-      // (sent back to the ORIGINAL SENDER once the receiver ACKs) is told apart from
-      // an actual incoming chat message
+      // a DELIVERED push has a "type" field, a real Message doesn't
       if (payload.type === 'DELIVERED') {
         setMessages((prev) =>
           prev.map((m) =>
@@ -36,28 +31,22 @@ export function useWebSocket(token: string | null, currentUserId: number | null)
 
       const incoming: Message = payload
 
-      // functional update form -- NOT setMessages([...messages, incoming]), which
-      // would close over a stale copy of `messages` from whenever this onmessage
-      // handler was created and silently drop messages under rapid delivery
+      // functional update avoids a stale closure dropping messages under rapid delivery
       setMessages((prev) => [...prev, incoming])
 
-      // ack immediately on receipt -- confirms OUR client actually got it, not just
-      // that the server pushed to a socket (DESIGN.md: "delivered" = client-acked)
+      // acks immediately on receipt -- "delivered" means client-acked, not just server-pushed
       if (incoming.senderId !== currentUserId) {
         sendAck(incoming.conversationId, incoming.clientMessageUUID)
       }
     }
 
-    // cleanup function -- this is what actually closes the socket on unmount, easy to
-    // forget entirely and leak a connection every time this effect re-runs
+    // cleanup closes the socket -- skip this and every reconnect leaks one
     return () => {
       socket.close()
     }
   }, [token, currentUserId])
 
-  // the backend only pushes a MESSAGE frame to the RECEIVER, never echoes it back to
-  // the sender -- so the sender's own copy is added here, optimistically, before any
-  // server confirmation. sequenceNo -1 marks it as not-yet-server-assigned.
+  // backend never echoes a sent message back to its sender -- added optimistically here
   function sendMessage(conversationId: number, senderId: number, content: string) {
     const clientMessageUuid = crypto.randomUUID()
     const optimistic: Message = {
@@ -81,9 +70,7 @@ export function useWebSocket(token: string | null, currentUserId: number | null)
     socketRef.current?.send(JSON.stringify(ack))
   }
 
-  // catch-up needs to ACK too, not just live receipt via onmessage above -- otherwise
-  // a message that arrived while this client wasn't connected stays SENT forever, even
-  // once the receiver has genuinely loaded and seen it via history
+  // catch-up must ACK too, or a message missed live stays SENT forever
   function loadHistory(history: Message[]) {
     setMessages(history)
     history

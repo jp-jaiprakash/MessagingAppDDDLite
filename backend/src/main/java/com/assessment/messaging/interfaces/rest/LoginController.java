@@ -8,8 +8,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-// login doubles as registration -- no password, per the MVP auth simplification
-// (PLAN_MVP.md): auth mechanics aren't the evaluated feature here
+// login doubles as registration -- no password, auth mechanics aren't the evaluated feature
 @RestController
 public class LoginController {
 
@@ -34,9 +33,7 @@ public class LoginController {
         try {
             return userRepository.save(new User(username, null));
         } catch (DataIntegrityViolationException usernameTakenByConcurrentRequest) {
-            // same shape race as the conversation-creation one -- two requests for a
-            // brand-new username at nearly the same instant. DB's unique constraint
-            // catches it; re-read instead of failing the second request.
+            // same race as conversation-creation -- unique constraint catches it, re-read instead of failing
             return userRepository.findByUsername(username).orElseThrow();
         }
     }

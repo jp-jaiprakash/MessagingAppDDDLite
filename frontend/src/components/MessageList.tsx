@@ -18,8 +18,7 @@ function MessageList({ messages, currentUserId }: Props) {
       {messages.map((message) => {
         const mine = message.senderId === currentUserId
         return (
-          // key is the client-generated UUID, never array index -- an index-based key
-          // breaks visually the moment ordering/dedup reorders or drops an item
+          // key is the client UUID, never array index, or reordering breaks visually
           <li key={message.clientMessageUUID} className={`message${mine ? ' message--mine' : ''}`}>
             <span className="message__bubble">{message.content}</span>
             {mine && (

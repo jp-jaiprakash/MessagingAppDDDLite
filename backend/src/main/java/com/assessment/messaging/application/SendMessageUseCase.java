@@ -28,9 +28,7 @@ public class SendMessageUseCase {
     }
 
     public Message execute(Long conversationId, Long senderId, String content, UUID clientMessageUuid) {
-        // separate read from the write path below -- findById exists purely to know WHO
-        // the other participant is for delivery routing, it plays no part in the atomic
-        // sequence assignment, which appendMessage() does independently by conversationId
+        // findById here is only to learn the OTHER participant for routing -- appendMessage() assigns the sequence independently
         Conversation conversation = conversationRepository.findById(conversationId);
         Long receiverId = conversation.getUserAId().equals(senderId)
                 ? conversation.getUserBId()
@@ -40,10 +38,7 @@ public class SendMessageUseCase {
         try {
             message = conversationRepository.appendMessage(conversationId, senderId, content, clientMessageUuid);
         } catch (DataIntegrityViolationException duplicate) {
-            // the DB's unique constraint on (conversation_id, client_message_uuid) caught
-            // a retried send -- not a select-then-insert check (DESIGN.md 2.3). MVP
-            // simplification: treat as already-handled and stop rather than fetching and
-            // returning the original persisted message -- named here, not silently done.
+            // DB's unique constraint caught a retried send -- returns null instead of the original message (known MVP simplification)
             return null;
         }
 
@@ -51,27 +46,18 @@ public class SendMessageUseCase {
             try {
                 session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
             } catch (IOException e) {
-                // push failed -- message already persisted as SENT, so this is NOT a
-                // failed send. Swallowed deliberately: receiver catches up via
-                // GET /messages?since= on reconnect (DESIGN.md 1), no active retry loop
-                // (DESIGN.md 2.3). Rethrowing here would wrongly fail an already-successful
-                // persist just because real-time delivery didn't land.
+                // push failure isn't a failed send -- message is already persisted; receiver catches up via reconnect
             }
         });
 
         return message;
     }
 
-    // called when the RECEIVER's client sends an ACK frame back -- confirms the
-    // message actually reached their client, not just that the server pushed to a
-    // socket (DESIGN.md 1: "delivered" means client-acknowledged, not server-attempted)
+    // fires when the RECEIVER's client ACKs -- "delivered" means client-acknowledged, not just server-pushed
     public void markDelivered(Long conversationId, Long ackerId, UUID clientMessageUuid) {
         conversationRepository.markDelivered(conversationId, clientMessageUuid);
 
-        // the DB write alone is invisible to the ORIGINAL SENDER -- without pushing
-        // something back to them, their UI has no way to ever learn the message was
-        // delivered. ackerId is whoever just sent the ACK; the original sender is
-        // necessarily the OTHER participant in this conversation.
+        // notifies the ORIGINAL sender, not the acker -- the DB write alone is invisible to them otherwise
         Conversation conversation = conversationRepository.findById(conversationId);
         Long originalSenderId = conversation.getUserAId().equals(ackerId)
                 ? conversation.getUserBId()
@@ -82,14 +68,12 @@ public class SendMessageUseCase {
                 DeliveredNotification notification = new DeliveredNotification(conversationId, clientMessageUuid.toString());
                 session.sendMessage(new TextMessage(objectMapper.writeValueAsString(notification)));
             } catch (IOException e) {
-                // same reasoning as the push failure in execute() -- the DB state is
-                // already correct, a failed real-time notification isn't a failed ACK
+                // same reasoning as execute()'s push failure -- DB state is already correct
             }
         });
     }
 
-    // "type" field lets the frontend distinguish this from a full Message push --
-    // a real Message has no "type" property, this does
+    // "type" field distinguishes this from a real Message push, which has none
     public record DeliveredNotification(String type, Long conversationId, String clientMessageUuid) {
         public DeliveredNotification(Long conversationId, String clientMessageUuid) {
             this("DELIVERED", conversationId, clientMessageUuid);

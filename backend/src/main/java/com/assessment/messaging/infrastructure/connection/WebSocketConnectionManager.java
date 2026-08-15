@@ -8,16 +8,13 @@ import java.io.IOException;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-// In-memory only, one JVM's session map -- doesn't survive a second backend instance
-// (DESIGN.md 2.1). Pure infra: knows nothing about Message/Conversation, only sessions.
+// in-memory only, one JVM's session map -- doesn't survive a second backend instance
 @Component
 public class WebSocketConnectionManager {
 
     private final ConcurrentHashMap<Long, WebSocketSession> sessions = new ConcurrentHashMap<>();
 
-    // Second connection for the same user (e.g. a second tab) closes the old one first --
-    // explicit last-writer-wins, not a silent Map.put overwrite that would leak the old
-    // socket (DESIGN.md 1).
+    // second connection for the same user closes the old one first -- avoids a silent Map.put leak
     public void register(Long userId, WebSocketSession newSession) {
         WebSocketSession previous = sessions.put(userId, newSession);
         if (previous != null && previous.isOpen() && !previous.getId().equals(newSession.getId())) {
@@ -29,9 +26,7 @@ public class WebSocketConnectionManager {
         }
     }
 
-    // Only removes if the session passed in is still the one on record -- guards against
-    // a stale afterConnectionClosed() callback removing a NEWER session that already
-    // replaced this one via register() above.
+    // removes only if the session passed in is still current -- guards a stale close callback evicting a newer session
     public void remove(Long userId, WebSocketSession session) {
         sessions.remove(userId, session);
     }

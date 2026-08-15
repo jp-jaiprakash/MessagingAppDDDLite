@@ -24,10 +24,7 @@ public class UserController {
         this.jwtService = jwtService;
     }
 
-    // blank/missing search = list everyone -- backs the "all available people" contact
-    // list, not just a search-only box. Caller's own account is filtered out --
-    // self-chat is explicitly out of scope for this MVP (PLAN_MVP_IMPLEMENTATION.md),
-    // so the fix is not showing yourself as a contact, not loosening that invariant.
+    // blank search lists everyone; caller's own id is filtered out since self-chat is out of scope
     @GetMapping("/users")
     public List<UserResponse> search(@RequestHeader("Authorization") String authorization,
                                       @RequestParam(required = false, defaultValue = "") String search) {
