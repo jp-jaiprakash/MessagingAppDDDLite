@@ -6,7 +6,15 @@ set -e
 BACKEND_PORT=8067
 FRONTEND_PORT=5173
 
+# Lombok 1.18.42 doesn't fully support this machine's default JDK 25 -- @Getter/etc.
+# silently generate nothing under it instead of erroring. Force JDK 21 (what the
+# project actually targets) for the Maven build specifically.
+export JAVA_HOME=/Users/jaiprakash/Library/Java/JavaVirtualMachines/ms-21.0.7/Contents/Home
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "Starting Postgres..."
+docker compose -f "$SCRIPT_DIR/docker-compose.yml" up -d db
 
 cleanup() {
   echo ""

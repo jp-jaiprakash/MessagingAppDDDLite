@@ -23,6 +23,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(messagingWebSocketHandler, "/ws")
                 .addInterceptors(handShakeAuthInterceptor)
+                .setHandshakeHandler(new JwtEchoingHandshakeHandler())
                 .setAllowedOrigins("*");
     }
 }

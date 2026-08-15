@@ -10,6 +10,36 @@ services:
       - "5433:5432"
     volumes:
       - messaging_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U messaging"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    depends_on:
+      # waits for Postgres to actually be ACCEPTING CONNECTIONS, not just for the
+      # container to have started -- a plain depends_on (no condition) only guarantees
+      # start order, not readiness, and Postgres takes a moment after starting before
+      # it can accept connections
+      db:
+        condition: service_healthy
+    environment:
+      # inside the compose network the backend reaches Postgres at db:5432 -- the
+      # SERVICE NAME and the CONTAINER's own port, never localhost:5433 (that mapping
+      # only exists from the host machine's perspective, looking in from outside)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/messaging
+      JWT_SECRET: this-is-a-local-dev-only-secret-key-not-for-production-use-32chars
+    ports:
+      - "8067:8080"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
 
 volumes:
   messaging_db_data:

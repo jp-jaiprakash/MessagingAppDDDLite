@@ -36,4 +36,25 @@ public class Message {
         this.status = MessageStatus.SENT;
     }
 
+    // trusted, no-validation path -- only reachable from reconstruct() below, same
+    // pattern as Conversation's private constructor + static factory
+    private Message(Long id, Long conversationId, Long senderId, String content, Long sequenceNo,
+                     MessageStatus status, UUID clientMessageUUID, LocalDateTime createdAt) {
+        this.id = id;
+        this.conversationId = conversationId;
+        this.senderId = senderId;
+        this.content = content;
+        this.sequenceNo = sequenceNo;
+        this.status = status;
+        this.clientMessageUUID = clientMessageUUID;
+        this.createdAt = createdAt;
+    }
+
+    // used by the repository to rebuild a Message already validated once, when it was
+    // first created -- lets status be anything (e.g. DELIVERED), not forced to SENT
+    public static Message reconstruct(Long id, Long conversationId, Long senderId, String content, Long sequenceNo,
+                                       MessageStatus status, UUID clientMessageUUID, LocalDateTime createdAt) {
+        return new Message(id, conversationId, senderId, content, sequenceNo, status, clientMessageUUID, createdAt);
+    }
+
 }

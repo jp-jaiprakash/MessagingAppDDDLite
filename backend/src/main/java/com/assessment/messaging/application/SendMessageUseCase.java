@@ -65,7 +65,34 @@ public class SendMessageUseCase {
     // called when the RECEIVER's client sends an ACK frame back -- confirms the
     // message actually reached their client, not just that the server pushed to a
     // socket (DESIGN.md 1: "delivered" means client-acknowledged, not server-attempted)
-    public void markDelivered(Long conversationId, UUID clientMessageUuid) {
+    public void markDelivered(Long conversationId, Long ackerId, UUID clientMessageUuid) {
         conversationRepository.markDelivered(conversationId, clientMessageUuid);
+
+        // the DB write alone is invisible to the ORIGINAL SENDER -- without pushing
+        // something back to them, their UI has no way to ever learn the message was
+        // delivered. ackerId is whoever just sent the ACK; the original sender is
+        // necessarily the OTHER participant in this conversation.
+        Conversation conversation = conversationRepository.findById(conversationId);
+        Long originalSenderId = conversation.getUserAId().equals(ackerId)
+                ? conversation.getUserBId()
+                : conversation.getUserAId();
+
+        connectionManager.getSession(originalSenderId).ifPresent(session -> {
+            try {
+                DeliveredNotification notification = new DeliveredNotification(conversationId, clientMessageUuid.toString());
+                session.sendMessage(new TextMessage(objectMapper.writeValueAsString(notification)));
+            } catch (IOException e) {
+                // same reasoning as the push failure in execute() -- the DB state is
+                // already correct, a failed real-time notification isn't a failed ACK
+            }
+        });
+    }
+
+    // "type" field lets the frontend distinguish this from a full Message push --
+    // a real Message has no "type" property, this does
+    public record DeliveredNotification(String type, Long conversationId, String clientMessageUuid) {
+        public DeliveredNotification(Long conversationId, String clientMessageUuid) {
+            this("DELIVERED", conversationId, clientMessageUuid);
+        }
     }
 }

@@ -38,7 +38,7 @@ public class MessagingWebSocketHandler extends TextWebSocketHandler {
 
         switch (frame.type()) {
             case "MESSAGE" -> sendMessageUseCase.execute(frame.conversationId(), senderId, frame.content(), frame.clientMessageUuid());
-            case "ACK" -> sendMessageUseCase.markDelivered(frame.conversationId(), frame.clientMessageUuid());
+            case "ACK" -> sendMessageUseCase.markDelivered(frame.conversationId(), senderId, frame.clientMessageUuid());
             default -> {
                 // unrecognized frame type -- ignored, not an error worth failing the connection over
             }
