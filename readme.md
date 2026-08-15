@@ -88,6 +88,29 @@ flowchart TB
 
 Everything in the grey box is generic RFC 6455 plumbing — the same handshake and frame format any WebSocket library implements, with zero messaging-specific logic in it. Everything in the blue box is specific to *this* app and didn't come from any library: knowing who's online, deciding where a message goes, guaranteeing it's ordered and not duplicated, and knowing the difference between "the server pushed it" and "the other person actually got it."
 
+## DDD-lite layering
+
+Borrows DDD's organizing ideas (aggregates, ubiquitous language, domain isolated from infrastructure) without the full ceremony — no CQRS, no event sourcing, one aggregate. The payoff is a single dependency direction that makes the ordering invariant testable with zero Spring context, and keeps `Conversation` free to move into its own service later without dragging JPA or WebSocket code with it.
+
+```mermaid
+flowchart TB
+    IF["Interface / API layer<br/>WebSocketHandler, REST controllers"]
+    APP["Application layer<br/>SendMessageUseCase -- orchestrates, decides nothing itself"]
+    DOM["Domain layer<br/>Conversation, Message, MessageStatus -- plain Java, zero Spring/JPA imports"]
+    INFRA["Infrastructure layer<br/>JdbcConversationRepository, WebSocketConnectionManager"]
+
+    IF --> APP
+    APP --> DOM
+    INFRA -.->|"implements the interface Domain defines"| DOM
+
+    style DOM fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    style IF fill:#f3f4f6,stroke:#9ca3af,color:#374151
+    style APP fill:#f3f4f6,stroke:#9ca3af,color:#374151
+    style INFRA fill:#f3f4f6,stroke:#9ca3af,color:#374151
+```
+
+The arrow that matters is the dotted one: **Infrastructure depends on Domain, never the reverse.** `ConversationRepository` is an interface *defined in* the domain layer, naming only domain concepts (no SQL, no JPA) — `JdbcConversationRepository` implements it from the infrastructure side. This is what lets `Conversation`'s ordering invariant be unit-tested with a plain `new Conversation(...)` and no database at all.
+
 ## What's deliberately not built (named, not missed)
 
 - Heartbeat/timeout on WebSocket sessions — an abruptly-dead connection (crash, sleep, network drop) isn't detected.
