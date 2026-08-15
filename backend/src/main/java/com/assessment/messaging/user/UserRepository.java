@@ -9,6 +9,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByUsername(String username);
 
-    // backs GET /users?search= -- PLAN_MVP.md
+    // backs GET /users?search=
     List<User> findByUsernameContainingIgnoreCase(String query);
 }

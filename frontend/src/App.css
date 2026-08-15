@@ -72,37 +72,34 @@
   flex-direction: column;
 }
 
-.contacts__header {
-  display: flex;
-  gap: 8px;
-  margin: 12px;
-}
-
 .contacts__search {
-  flex: 1;
+  margin: 12px;
   padding: 8px 10px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
 }
 
-.contacts__logout {
-  padding: 8px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #f3f4f6;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.contacts__logout:hover {
-  background: #e5e7eb;
-}
-
 .contacts__list {
+  flex: 1;
   list-style: none;
   margin: 0;
   padding: 0;
   overflow-y: auto;
+}
+
+.contacts__logout {
+  margin: 12px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: white;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.contacts__logout:hover {
+  background: #1d4ed8;
 }
 
 .contact {

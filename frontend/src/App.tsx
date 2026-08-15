@@ -8,8 +8,14 @@ import { useWebSocket } from './useWebSocket'
 import type { Conversation } from './types'
 
 function App() {
-  const [token, setToken] = useState<string | null>(null)
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null)
+  // sessionStorage, not localStorage -- survives a refresh but clears when the tab
+  // closes; same XSS exposure either way (named, not hidden), chosen over pure
+  // in-memory since losing the session on every refresh is a bad fit for a chat app
+  const [token, setToken] = useState<string | null>(() => sessionStorage.getItem('token'))
+  const [currentUserId, setCurrentUserId] = useState<number | null>(() => {
+    const stored = sessionStorage.getItem('userId')
+    return stored ? Number(stored) : null
+  })
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null)
   const [selectedUsername, setSelectedUsername] = useState<string>('')
 
@@ -18,6 +24,8 @@ function App() {
 
   async function handleLogin(username: string) {
     const result = await login(username)
+    sessionStorage.setItem('token', result.token)
+    sessionStorage.setItem('userId', String(result.userId))
     setCurrentUserId(result.userId)
     setToken(result.token)
   }
@@ -26,6 +34,8 @@ function App() {
   // reset. Setting token to null also triggers useWebSocket's effect cleanup, closing
   // the socket, since the effect depends on [token, currentUserId].
   function handleLogout() {
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('userId')
     setToken(null)
     setCurrentUserId(null)
     setSelectedConversation(null)

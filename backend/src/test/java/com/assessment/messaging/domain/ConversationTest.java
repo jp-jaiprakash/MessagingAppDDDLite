@@ -8,8 +8,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// Plain JUnit, zero Spring context -- this is the proof for DESIGN.md's repeated claim
-// that the ordering invariant is unit-testable without any framework in the loop.
+// Plain JUnit, zero Spring context -- proves the ordering invariant is unit-testable without any framework in the loop
 class ConversationTest {
 
     @Test

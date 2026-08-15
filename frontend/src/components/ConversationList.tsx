@@ -38,17 +38,12 @@ function ConversationList({ token, selectedUserId, onSelectUser, onLogout }: Pro
 
   return (
     <aside className="contacts">
-      <div className="contacts__header">
-        <input
-          className="contacts__search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search people..."
-        />
-        <button className="contacts__logout" onClick={onLogout}>
-          Log out
-        </button>
-      </div>
+      <input
+        className="contacts__search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search people..."
+      />
       <ul className="contacts__list">
         {users.map((user) => (
           <li key={user.id}>
@@ -62,6 +57,9 @@ function ConversationList({ token, selectedUserId, onSelectUser, onLogout }: Pro
           </li>
         ))}
       </ul>
+      <button className="contacts__logout" onClick={onLogout}>
+        Log out
+      </button>
     </aside>
   )
 }

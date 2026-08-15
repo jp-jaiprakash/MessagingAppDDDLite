@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
- * Enforces the DDD-lite dependency direction from DESIGN.md 3: the domain layer
+ * Enforces the DDD-lite dependency direction: the domain layer
  * must stay a plain-Java model that infra/app/interface layers depend on, never
  * the reverse, and never on Spring/JPA/WebSocket -- that's what lets the ordering
  * invariant be unit-tested with no Spring context, and lets Conversation move to
