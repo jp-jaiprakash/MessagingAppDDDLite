@@ -117,6 +117,18 @@ The arrow that matters is the dotted one: **Infrastructure depends on Domain, ne
 - Backpressure / bounded outbound queue per connection.
 - Presence is polled (every 4s), not pushed.
 - JWT isn't re-validated for the life of an already-open socket.
-- Token lives only in memory on the frontend — refreshing the page ends the session, a deliberate tradeoff against `localStorage`'s XSS exposure.
+- Token lives in `sessionStorage`, not `localStorage` — survives a refresh, clears when the tab closes, same known XSS exposure as `localStorage` either way (an `HttpOnly` cookie would remove that, at the cost of redesigning the WS handshake auth itself).
 
 Each of these has a specific fix in mind, not just "would need more time" — happy to go into any of them.
+
+## Four real bugs, found and fixed while building this
+
+Not hypotheticals — the actual error, the actual root cause, the actual fix, each found by checking real system state rather than guessing.
+
+**1. WebSocket showed "disconnected" on both sides, even though the handshake looked fine.** Backend logs showed nothing wrong, and the raw HTTP handshake returned `101 Switching Protocols` successfully. Testing the handshake directly and inspecting the response headers showed `Sec-WebSocket-Protocol` — the header carrying the JWT — was never being echoed back. Per RFC 6455, if a client offers a subprotocol and the server's response doesn't select one, the browser is required to fail the connection client-side, even though the HTTP exchange itself succeeded. Fixed with a small custom `HandshakeHandler` that echoes back whatever the client offered.
+
+**2. The canonical-ordering invariant rejected legitimate conversations, not just self-chat.** `userAId >= userBId` was meant to catch self-chat, but a caller passing two different users' IDs in the "wrong" numeric order tripped the same check — the sort step that should have normalized the pair before validating was missing. Fixed by sorting inside the repository method itself, so it's safe regardless of what order any caller passes the two IDs in.
+
+**3. The Postgres JDBC driver refused to convert `TIMESTAMPTZ` into `LocalDateTime`.** Not an application bug — the driver enforces this deliberately, since `LocalDateTime` carries no timezone offset and silently dropping one would be a real correctness issue. Fixed by requesting `OffsetDateTime` from the driver and converting to `LocalDateTime` after, in one shared helper used by every row mapper.
+
+**4. Delivery status could get permanently stuck at `SENT`, even after the receiver had genuinely seen the message.** Found by querying the database directly rather than trusting the UI: some messages showed `DELIVERED`, proving the acknowledgment path worked — but others didn't, revealing that the ACK-on-receipt logic only fired for messages received live, never for messages loaded via history catch-up. Fixed by having the catch-up load path send the same acknowledgment the live path already did.
