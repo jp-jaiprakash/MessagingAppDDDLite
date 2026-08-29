@@ -23,6 +23,37 @@ Backend on `http://localhost:8067`, frontend on `http://localhost:5173`, Postgre
 - **WebSocket layer** — raw `TextWebSocketHandler`, a hand-built `ConcurrentHashMap`-based connection registry, and a custom handshake handler, since the JWT rides in the `Sec-WebSocket-Protocol` header (never a query param, to avoid proxy/load-balancer logging) rather than a normal HTTP header browsers won't let you set on a WS handshake.
 - **Frontend** — plain `useState`/`useRef`/`useEffect`, no state management library, one WebSocket connection per logged-in session (not per conversation).
 
+## How the WebSocket connection gets authenticated
+
+```mermaid
+sequenceDiagram
+    participant React as React app (browser)
+    participant SS as sessionStorage
+    participant REST as Backend REST
+    participant Interceptor as HandShakeAuthInterceptor
+    participant Handler as JwtEchoingHandshakeHandler
+    participant WS as MessagingWebSocketHandler
+
+    React->>REST: POST /login {username}
+    REST->>React: { userId, token } (JWT, HMAC-signed)
+    React->>SS: store token
+    Note over React: state update re-renders; useWebSocket effect's<br/>token dep goes null → set
+
+    React->>Interceptor: WebSocket handshake, JWT in Sec-WebSocket-Protocol header
+    Interceptor->>Interceptor: beforeHandshake — validate JWT, put userId in attributes
+
+    alt invalid/missing token
+        Interceptor->>React: 403, no socket
+    else valid
+        Interceptor->>Handler: proceed
+        Handler->>React: 101 Switching Protocols, echoes token as selected subprotocol
+        React->>WS: connection established
+        WS->>WS: afterConnectionEstablished — read userId from attributes,<br/>register userId → session
+    end
+
+    Note over React,WS: The effect's token dependency is what triggers the<br/>handshake — nothing calls "connect" explicitly.
+```
+
 ## How a message actually gets delivered
 
 ```mermaid

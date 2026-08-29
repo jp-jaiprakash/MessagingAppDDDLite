@@ -25,6 +25,7 @@ public class MessagingWebSocketHandler extends TextWebSocketHandler {
         this.objectMapper = objectMapper;
     }
 
+    @Override
     public void afterConnectionEstablished(WebSocketSession session){
         Long userId = (Long) session.getAttributes().get("userId");
         connectionManager.register(userId, session);
