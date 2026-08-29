@@ -37,7 +37,7 @@ sequenceDiagram
     React->>REST: POST /login {username}
     REST->>React: userId + token (JWT, HMAC-signed)
     React->>SS: store token
-    Note over React: state update re-renders; useWebSocket effect's<br/>token dependency goes from null to set
+    Note over React: state update re-renders; the useWebSocket effect<br/>token dependency goes from null to set
 
     React->>Interceptor: WebSocket handshake, JWT in Sec-WebSocket-Protocol header
     Interceptor->>Interceptor: beforeHandshake - validate JWT, put userId in attributes
@@ -51,7 +51,7 @@ sequenceDiagram
         WS->>WS: afterConnectionEstablished - read userId from attributes,<br/>register userId to session
     end
 
-    Note over React,WS: the effect's token dependency is what triggers the handshake -<br/>nothing calls connect explicitly
+    Note over React,WS: the effect token dependency is what triggers the handshake -<br/>nothing calls connect explicitly
 ```
 
 ## How a message actually gets delivered
