@@ -4,9 +4,10 @@ import type { Message } from '../types'
 interface Props {
   messages: Message[]
   currentUserId: number
+  readUpTo: number
 }
 
-function MessageList({ messages, currentUserId }: Props) {
+function MessageList({ messages, currentUserId, readUpTo }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -21,9 +22,16 @@ function MessageList({ messages, currentUserId }: Props) {
           // key is the client UUID, never array index, or reordering breaks visually
           <li key={message.clientMessageUUID} className={`message${mine ? ' message--mine' : ''}`}>
             <span className="message__bubble">{message.content}</span>
+          
+
             {mine && (
-              <span className="message__status">{message.status === 'DELIVERED' ? '✓✓' : '✓'}</span>
-            )}
+  <span className="message__status">
+    {message.sequenceNo > 0 && message.sequenceNo <= readUpTo
+      ? 'Read'
+      : message.status === 'DELIVERED' ? '✓✓' : '✓'}
+  </span>
+)}
+
           </li>
         )
       })}

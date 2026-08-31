@@ -36,11 +36,11 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     private static final RowMapper<Conversation> CONVERSATION_ROW_MAPPER = (rs, rowNum) -> Conversation.reconstruct(
             rs.getLong("id"), rs.getLong("user_a_id"), rs.getLong("user_b_id"),
-            rs.getLong("last_seq"), readCreatedAt(rs));
+            rs.getLong("last_seq"), readCreatedAt(rs), rs.getLong("user_a_last_read_seq"), rs.getLong("user_b_last_read_seq"));
 
     @Override
     public Conversation findById(Long conversationId) {
-        String query = "SELECT id, user_a_id, user_b_id, last_seq, created_at FROM conversations where id = ?";
+        String query = "SELECT id, user_a_id, user_b_id, last_seq, created_at ,user_a_last_read_seq, user_b_last_read_seq FROM conversations where id = ?";
         return jdbcTemplate.queryForObject(query, CONVERSATION_ROW_MAPPER, conversationId);
     }
 
@@ -55,14 +55,14 @@ public class JdbcConversationRepository implements ConversationRepository {
         Conversation candidate = new Conversation(a, b);
 
         try {
-            String insertSql = "INSERT INTO conversations (user_a_id, user_b_id, last_seq) VALUES (?, ?, 0) RETURNING id, created_at";
+            String insertSql = "INSERT INTO conversations (user_a_id, user_b_id, last_seq, user_a_last_read_seq, user_b_last_read_seq) VALUES (?, ?, 0, 0, 0) RETURNING id, created_at";
             RowMapper<Conversation> insertMapper = (rs, rowNum) -> Conversation.reconstruct(
                     rs.getLong("id"), candidate.getUserAId(), candidate.getUserBId(),
-                    0L, readCreatedAt(rs));
+                    0L, readCreatedAt(rs),0L,0L);
             return jdbcTemplate.queryForObject(insertSql, insertMapper, candidate.getUserAId(), candidate.getUserBId());
         } catch (DataIntegrityViolationException conflict) {
             // same race class as message dedup -- catch the conflict and re-read instead of erroring
-            String selectSql = "SELECT id, user_a_id, user_b_id, last_seq, created_at FROM conversations WHERE user_a_id = ? AND user_b_id = ?";
+            String selectSql = "SELECT id, user_a_id, user_b_id, last_seq, created_at, user_a_last_read_seq, user_b_last_read_seq FROM conversations WHERE user_a_id = ? AND user_b_id = ?";
             return jdbcTemplate.queryForObject(selectSql, CONVERSATION_ROW_MAPPER, candidate.getUserAId(), candidate.getUserBId());
         }
     }
@@ -107,5 +107,16 @@ public class JdbcConversationRepository implements ConversationRepository {
                 UUID.fromString(rs.getString("client_message_uuid")),
                 readCreatedAt(rs));
         return jdbcTemplate.query(sql, rowMapper, conversationId, sinceSequenceNo);
+    }
+
+    @Override
+    public void markReadUpTo(Long conversationId, Long userId, Long uptoSequenceNo) {
+        String sql = """
+                UPDATE conversations
+                SET user_a_last_read_seq = CASE WHEN user_a_id = ? THEN GREATEST(user_a_last_read_seq, ?) ELSE user_a_last_read_seq END,
+                    user_b_last_read_seq = CASE WHEN user_b_id = ? THEN GREATEST(user_b_last_read_seq, ?) ELSE user_b_last_read_seq END
+                WHERE id = ?
+                """;
+        jdbcTemplate.update(sql, userId, uptoSequenceNo, userId, uptoSequenceNo, conversationId);
     }
 }

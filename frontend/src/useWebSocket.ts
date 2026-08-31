@@ -6,6 +6,7 @@ export function useWebSocket(token: string | null, currentUserId: number | null)
   const socketRef = useRef<WebSocket | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [connected, setConnected] = useState(false)
+  const [readUpTo, setReadUpTo] = useState<Record<number, number>>({}) // conversationId -> sequenceNo
 
   useEffect(() => {
     if (!token) return
@@ -26,6 +27,13 @@ export function useWebSocket(token: string | null, currentUserId: number | null)
             m.clientMessageUUID === payload.clientMessageUuid ? { ...m, status: 'DELIVERED' } : m
           )
         )
+        return
+      }
+      if (payload.type === 'READ'){
+        setReadUpTo((prev) => ({
+          ...prev,
+          [payload.conversationId]: Math.max(prev[payload.conversationId] ?? 0, payload.uptoSequenceNo ?? 0),
+        }))
         return
       }
 
@@ -78,5 +86,10 @@ export function useWebSocket(token: string | null, currentUserId: number | null)
       .forEach((m) => sendAck(m.conversationId, m.clientMessageUUID))
   }
 
-  return { messages, connected, sendMessage, loadHistory }
+  function sendRead(conversationId: number, uptoSequenceNo: number) {
+    const read: WsFrame = { type: 'READ', conversationId, content: null, clientMessageUuid: '', uptoSequenceNo }
+    socketRef.current?.send(JSON.stringify(read))
+  }
+  
+  return { messages, connected, sendMessage, loadHistory, sendRead, readUpTo }
 }

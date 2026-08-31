@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 import Login from './components/Login'
 import ConversationList from './components/ConversationList'
@@ -20,7 +20,7 @@ function App() {
   const [selectedUsername, setSelectedUsername] = useState<string>('')
 
   // one connection per session, not per conversation -- switching conversations just filters messages
-  const { messages, connected, sendMessage, loadHistory } = useWebSocket(token, currentUserId)
+  const { messages, connected, sendMessage, loadHistory, sendRead, readUpTo } = useWebSocket(token, currentUserId)
 
   async function handleLogin(username: string) {
     const result = await login(username)
@@ -41,6 +41,15 @@ function App() {
     setSelectedConversation(null)
     setSelectedUsername('')
   }
+
+  useEffect( () => {
+    if(!selectedConversation) return
+
+    const theirs = messages.filter( (m) => m.conversationId === selectedConversation.id && m.senderId != currentUserId)
+    if(theirs.length === 0) return
+
+    sendRead(selectedConversation.id, Math.max(...theirs.map((m) => m.sequenceNo)))
+  },[messages,selectedConversation, currentUserId])
 
   async function handleSelectUser(otherUserId: number) {
     if (!token) return

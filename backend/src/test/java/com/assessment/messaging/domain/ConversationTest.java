@@ -41,7 +41,7 @@ class ConversationTest {
     void reconstruct_rebuildsWithoutValidation() {
         LocalDateTime createdAt = LocalDateTime.now();
 
-        Conversation conversation = Conversation.reconstruct(99L, 1L, 2L, 47L, createdAt);
+        Conversation conversation = Conversation.reconstruct(99L, 1L, 2L, 47L, createdAt, 0L, 0L);
 
         assertThat(conversation.getId()).isEqualTo(99L);
         assertThat(conversation.getLastSequence()).isEqualTo(47L);

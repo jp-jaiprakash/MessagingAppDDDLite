@@ -17,4 +17,7 @@ public interface ConversationRepository {
 
     // sinceSequenceNo = 0 for full history, or last-seen for reconnect catch-up
     List<Message> findMessagesSince(Long conversationId, Long sinceSequenceNo);
+
+    void markReadUpTo(Long conversationId, Long userId, Long uptoSequenceNo);
+
 }

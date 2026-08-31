@@ -8,9 +8,10 @@ interface Props {
   currentUserId: number
   connected: boolean
   onSend: (content: string) => void
+  readUpTo: number
 }
 
-function ChatWindow({ partnerName, messages, currentUserId, connected, onSend }: Props) {
+function ChatWindow({ partnerName, messages, currentUserId, connected, onSend, readUpTo }: Props) {
   return (
     <main className="chat">
       <div className="chat__header">
@@ -19,7 +20,7 @@ function ChatWindow({ partnerName, messages, currentUserId, connected, onSend }:
           {connected ? 'connected' : 'disconnected'}
         </span>
       </div>
-      <MessageList messages={messages} currentUserId={currentUserId} />
+      <MessageList messages={messages} currentUserId={currentUserId} readUpTo={readUpTo} />
       <MessageInput onSend={onSend} />
     </main>
   )

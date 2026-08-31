@@ -25,8 +25,9 @@ export interface Message {
 
 // outbound WS frame shape -- mirrors backend's WsFrame record exactly
 export interface WsFrame {
-  type: 'MESSAGE' | 'ACK'
+  type: 'MESSAGE' | 'ACK' | 'DELIVERED' | 'READ'
   conversationId: number
   content: string | null
   clientMessageUuid: string
+  uptoSequenceNo?: number
 }
